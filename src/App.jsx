@@ -1,11 +1,18 @@
-
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Signup from "./Signup";
+import Login from "./Login";
+import Welcome from "./Welcome";
 
 function App() {
   return (
-    <div className="App">
-      <Signup />
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/signup" />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/welcome" element={<Welcome />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
