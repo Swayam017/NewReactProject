@@ -125,3 +125,58 @@ export const updateAdditionalProfile = async (
     { merge: true }
   );
 };
+
+
+// SEND EMAIL VERIFICATION LINK
+export const sendEmailVerificationLink = async () => {
+  const idToken = await getIdToken();
+
+  const response = await fetch(
+    `${FIREBASE_AUTH_URL}/accounts:sendOobCode?key=${API_KEY}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        requestType: "VERIFY_EMAIL",
+        idToken,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    const errorCode = data.error?.message || "";
+
+    switch (errorCode) {
+      case "INVALID_ID_TOKEN":
+        throw new Error(
+          "Your login session has expired. Please log in again."
+        );
+
+      case "USER_NOT_FOUND":
+        throw new Error(
+          "User account not found. Please log in again."
+        );
+
+      case "EMAIL_NOT_FOUND":
+        throw new Error(
+          "No email address is associated with this account."
+        );
+
+      case "OPERATION_NOT_ALLOWED":
+        throw new Error(
+          "Email verification is not enabled for this Firebase project."
+        );
+
+      default:
+        throw new Error(
+          "Unable to send verification email. Please try again."
+        );
+    }
+  }
+
+  return data.email;
+};
