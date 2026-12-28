@@ -1,177 +1,406 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-
-import { auth, db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
+
+import {
+  getUserProfile,
+  getAdditionalProfile,
+  updateAuthProfile,
+  updateAdditionalProfile,
+} from "../services/profileService";
 
 function CompleteProfile() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    address: "",
+    photoUrl: "",
+  });
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
+  // Fetch previously saved profile information
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchProfile = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        // Get data from both Firebase services
+        const [authProfile, additionalProfile] =
+          await Promise.all([
+            getUserProfile(),
+            getAdditionalProfile(user.uid),
+          ]);
+
+        // Populate the form
+        setFormData({
+          fullName:
+            additionalProfile.fullName ||
+            authProfile.displayName ||
+            "",
+
+          email: authProfile.email || user.email || "",
+
+          phone: additionalProfile.phone || "",
+
+          address: additionalProfile.address || "",
+
+          photoUrl: authProfile.photoUrl || "",
+        });
+
+      } catch (err) {
+        console.error("Profile fetch error:", err);
+        setError(
+          err.message || "Unable to load your profile."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, [user]);
+
+  // Handle input changes
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  // Calculate profile completion percentage
+  const completedFields = [
+    formData.fullName,
+    formData.email,
+    formData.phone,
+    formData.address,
+    formData.photoUrl,
+  ].filter((value) => value.trim() !== "").length;
+
+  const progress = Math.round(
+    (completedFields / 5) * 100
+  );
+
+  // Update profile
   const handleUpdate = async (e) => {
     e.preventDefault();
+
     setError("");
+    setSuccess("");
 
     if (
-      !fullName.trim() ||
-      !phone.trim() ||
-      !address.trim()
+      !formData.fullName.trim() ||
+      !formData.phone.trim() ||
+      !formData.address.trim()
     ) {
-      setError("Please fill in all fields.");
+      setError("Please fill in all required fields.");
       return;
     }
 
-    if (!/^\+?[0-9\s-]{10,15}$/.test(phone.trim())) {
+    if (!/^\+?[0-9\s-]{10,15}$/.test(formData.phone.trim())) {
       setError("Please enter a valid phone number.");
       return;
     }
 
+    if (!user) {
+      setError("Please login again.");
+      return;
+    }
+
     try {
-      setLoading(true);
+      setUpdating(true);
 
-      // Get the logged-in user's ID token
-      const idToken = await auth.currentUser.getIdToken();
+      // Update Firebase Authentication
+      await updateAuthProfile(
+        formData.fullName.trim(),
+        formData.photoUrl.trim()
+      );
 
-      // Call Firebase Authentication REST API
-      const response = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${import.meta.env.VITE_FIREBASE_API_KEY}`,
+      // Update Firestore
+      await updateAdditionalProfile(
+        user.uid,
+        formData.email,
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            idToken,
-            displayName: fullName.trim(),
-            returnSecureToken: true,
-          }),
+          fullName: formData.fullName.trim(),
+          phone: formData.phone.trim(),
+          address: formData.address.trim(),
         }
       );
 
-      const data = await response.json();
+      setSuccess("Your profile has been updated successfully!");
 
-      if (!response.ok) {
-        throw new Error(
-          data.error?.message || "Failed to update profile."
-        );
-      }
-
-      // Save additional profile details in Firestore
-      await setDoc(
-        doc(db, "users", user.uid),
-        {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          address: address.trim(),
-          email: user.email,
-          profileComplete: true,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-
-      // Refresh current Firebase user
-      await auth.currentUser.reload();
-
-      alert("Profile updated successfully!");
-
-      navigate("/welcome");
+      setTimeout(() => {
+        navigate("/welcome");
+      }, 1200);
 
     } catch (err) {
       console.error("Update profile error:", err);
-      setError(err.message);
+      setError(
+        err.message || "Unable to update your profile."
+      );
     } finally {
-      setLoading(false);
+      setUpdating(false);
     }
   };
 
+  // Loading screen
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8f7f7]">
+        <div className="text-center">
+          <div className="w-10 h-10 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-500 font-medium">
+            Loading your profile...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-5">
+    <div className="min-h-screen bg-[#f8f7f7]">
 
-      <div className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-xl">
+      {/* HEADER */}
+      <header className="bg-white border-b border-gray-200">
 
-        <h1 className="text-3xl font-bold text-gray-800">
-          Complete Your Profile
-        </h1>
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 
-        <p className="text-gray-500 mt-2 mb-6">
-          Please enter your details below.
-        </p>
+          <h2 className="text-sm sm:text-base italic font-medium text-gray-700">
+            Winners never quit, Quitters never win.
+          </h2>
 
-        {error && (
-          <div className="bg-red-100 text-red-600 p-3 rounded-lg mb-5">
-            {error}
-          </div>
-        )}
+          {/* Profile progress */}
+          <div className="bg-[#f4e8e8] rounded-xl px-4 py-3 w-full sm:w-auto">
 
-        <form onSubmit={handleUpdate} className="space-y-5">
+            <div className="flex items-center justify-between gap-5 mb-2">
+              <span className="text-xs font-medium text-gray-700">
+                Profile Score
+              </span>
 
-          <div>
-            <label className="block font-medium mb-2">
-              Full Name
-            </label>
+              <span className={`text-xs font-bold ${progress === 100 ? "text-green-700" : "text-rose-700"}`}>
+                {progress}%
+              </span>
+            </div>
 
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Enter your full name"
-              required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+            <div className="w-full sm:w-48 h-1.5 bg-white rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${progress === 100 ? "bg-green-500":"bg-rose-500"}`}
+                style={{ width: `${progress}%` }}
+              />
+            </div>
 
-          <div>
-            <label className="block font-medium mb-2">
-              Phone Number
-            </label>
+            <p className="text-xs text-gray-600 mt-2">
+              {progress === 100 ? "Your profile is fully completed!":
+              "A complete profile helps us know you better."}
+            </p>
 
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Enter your phone number"
-              required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
           </div>
 
-          <div>
-            <label className="block font-medium mb-2">
-              Address
-            </label>
+        </div>
+      </header>
 
-            <textarea
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Enter your address"
-              rows={4}
-              required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+      {/* MAIN CONTENT */}
+      <main className="max-w-7xl mx-auto px-5 sm:px-8 py-10">
+
+        {/* Page heading */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+
+          <div>
+            <p className="text-sm font-semibold text-rose-500 uppercase tracking-wider mb-2">
+              Account Settings
+            </p>
+
+            <h1 className="text-3xl font-bold text-gray-800">
+              Complete Your Profile
+            </h1>
+
+            <p className="text-gray-500 mt-2">
+              Keep your personal information up to date.
+            </p>
           </div>
 
           <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-blue-600 text-white font-semibold p-3 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+            type="button"
+            onClick={() => navigate("/welcome")}
+            className="px-5 py-2 border border-rose-300 text-rose-600 rounded-lg hover:bg-rose-50 transition font-medium text-sm"
           >
-            {loading ? "Updating..." : "Update"}
+            Cancel
           </button>
 
-        </form>
+        </div>
 
-      </div>
+        {/* FORM CARD */}
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+
+          <div className="px-6 sm:px-8 py-5 border-b border-gray-200">
+
+            <h2 className="text-lg font-semibold text-gray-800">
+              Contact Details
+            </h2>
+
+            <p className="text-sm text-gray-500 mt-1">
+              Enter your details below to complete your profile.
+            </p>
+
+          </div>
+
+          <form
+            onSubmit={handleUpdate}
+            className="p-6 sm:p-8"
+          >
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-7">
+
+              {/* FULL NAME */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="mr-2">👤</span>
+                  Full Name
+                  <span className="text-red-500 ml-1">*</span>
+                </label>
+
+                <input
+                  type="text"
+                  name="fullName"
+                  value={formData.fullName}
+                  onChange={handleChange}
+                  placeholder="Enter your full name"
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                />
+              </div>
+
+              {/* PROFILE PHOTO URL */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="mr-2">🌐</span>
+                  Profile Photo URL
+                </label>
+
+                <input
+                  type="url"
+                  name="photoUrl"
+                  value={formData.photoUrl}
+                  onChange={handleChange}
+                  placeholder="Enter your profile photo URL"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                />
+              </div>
+
+              {/* EMAIL */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="mr-2">✉️</span>
+                  Email Address
+                </label>
+
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  readOnly
+                  className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                />
+
+                <p className="text-xs text-gray-400 mt-1">
+                  Email is managed by Firebase Authentication.
+                </p>
+              </div>
+
+              {/* PHONE */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="mr-2">📞</span>
+                  Phone Number
+                  <span className="text-red-500 ml-1">*</span>
+                </label>
+
+                <input
+                  type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  placeholder="Enter your phone number"
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                />
+              </div>
+
+              {/* ADDRESS */}
+              <div className="md:col-span-2">
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="mr-2">📍</span>
+                  Address
+                  <span className="text-red-500 ml-1">*</span>
+                </label>
+
+                <textarea
+                  name="address"
+                  value={formData.address}
+                  onChange={handleChange}
+                  placeholder="Enter your complete address"
+                  rows={3}
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition resize-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                />
+              </div>
+
+            </div>
+
+            {/* ERROR MESSAGE */}
+            {error && (
+              <div className="mt-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
+
+            {/* SUCCESS MESSAGE */}
+            {success && (
+              <div className="mt-6 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+                {success}
+              </div>
+            )}
+
+            {/* BUTTONS */}
+            <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-between gap-3">
+
+              <p className="text-xs text-gray-400 self-center">
+                * Required fields
+              </p>
+
+              <button
+                type="submit"
+                disabled={updating}
+                className="bg-[#b87979] hover:bg-[#a76565] text-white font-semibold px-8 py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+              >
+                {updating ? "Updating..." : "Update Profile"}
+              </button>
+
+            </div>
+
+          </form>
+        </div>
+
+      </main>
+
+      <footer className="text-center text-xs text-gray-400 py-6">
+        © 2026 MyWebLink. All rights reserved.
+      </footer>
+
     </div>
   );
 }
