@@ -1,414 +1,417 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
 import { useAuth } from "../context/AuthContext";
 
 import {
   addExpense,
   getExpenses,
+  deleteExpense,
+  updateExpense,
 } from "../services/expenseService";
+
+const categories = [
+  "Food",
+  "Petrol",
+  "Salary",
+  "Shopping",
+  "Travel",
+  "Medical",
+  "Education",
+  "Bills",
+  "Entertainment",
+  "Other",
+];
+
+const initialForm = {
+  amount: "",
+  description: "",
+  category: "",
+};
 
 function DailyExpenses() {
   const { user } = useAuth();
 
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("");
-
   const [expenses, setExpenses] = useState([]);
+  const [form, setForm] = useState(initialForm);
 
+  const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
-  const categories = [
-    "Food",
-    "Petrol",
-    "Salary",
-    "Shopping",
-    "Travel",
-    "Medical",
-    "Education",
-    "Bills",
-    "Entertainment",
-    "Other",
-  ];
-
-  // Fetch previously saved expenses when page loads
+  // Fetch expenses when page loads
   useEffect(() => {
-    let isMounted = true;
+    let mounted = true;
 
     const fetchExpenses = async () => {
-      if (!user?.uid) {
-        setLoading(false);
-        return;
-      }
-
       try {
-        setError("");
+        const data = await getExpenses(user.uid);
 
-        const savedExpenses = await getExpenses(user.uid);
-
-        if (isMounted) {
-          setExpenses(savedExpenses);
+        if (mounted) {
+          setExpenses(data);
         }
       } catch (err) {
-        console.error("Fetch expenses error:", err);
-
-        if (isMounted) {
-          setError("Unable to load expenses. Please refresh and try again.");
+        if (mounted) {
+          setError(err.message || "Unable to load expenses.");
         }
       } finally {
-        if (isMounted) {
+        if (mounted) {
           setLoading(false);
         }
       }
     };
 
-    fetchExpenses();
+    if (user?.uid) {
+      fetchExpenses();
+    }
 
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, [user]);
+
+  // Handle form input changes
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
 
   // Add new expense
   const handleAddExpense = async (e) => {
     e.preventDefault();
 
+    setMessage("");
     setError("");
-    setSuccess("");
 
-    if (!amount || !description.trim() || !category) {
-      setError("Please fill in all the fields.");
+    if (!form.amount || Number(form.amount) <= 0) {
+      setError("Please enter a valid amount.");
       return;
     }
 
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      setError("Please enter a valid amount greater than zero.");
-      return;
-    }
-
-    if (!user?.uid) {
-      setError("You must be logged in to add an expense.");
+    if (!form.description.trim() || !form.category) {
+      setError("Please fill in all fields.");
       return;
     }
 
     try {
       setSaving(true);
 
-      const expenseData = {
-        amount: Number(amount),
-        description: description.trim(),
-        category,
-      };
+      const savedExpense = await addExpense(user.uid, form);
 
-      // Wait for Firebase to successfully save the expense
-      const savedExpense = await addExpense(
-        user.uid,
-        expenseData
-      );
+      // Add to UI only after successful database write
+      setExpenses((prev) => [savedExpense, ...prev]);
 
-      // Update the screen only after successful database write
-      setExpenses((prevExpenses) => [
-        savedExpense,
-        ...prevExpenses,
-      ]);
-
-      setAmount("");
-      setDescription("");
-      setCategory("");
-
-      setSuccess("Expense added successfully!");
-
+      setForm(initialForm);
+      setMessage("Expense added successfully!");
     } catch (err) {
-      console.error("Add expense error:", err);
-
-      setError(
-        "Unable to save your expense. Please try again."
-      );
+      setError(err.message || "Unable to add expense.");
     } finally {
       setSaving(false);
     }
   };
 
+  // Delete expense
+  const handleDelete = async (expenseId) => {
+    setMessage("");
+    setError("");
+
+    try {
+      await deleteExpense(user.uid, expenseId);
+
+      // Remove from UI after successful database deletion
+      setExpenses((prev) =>
+        prev.filter((expense) => expense.id !== expenseId)
+      );
+
+      setMessage("Expense deleted successfully!");
+    } catch (err) {
+      setError(err.message || "Unable to delete expense.");
+    }
+  };
+
+  // Start editing an expense
+  const handleEdit = (expense) => {
+    setEditingId(expense.id);
+
+    setForm({
+      amount: String(expense.amount),
+      description: expense.description,
+      category: expense.category,
+    });
+
+    setMessage("");
+    setError("");
+  };
+
+  // Submit updated expense
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+
+    setMessage("");
+    setError("");
+
+    if (!form.amount || Number(form.amount) <= 0) {
+      setError("Please enter a valid amount.");
+      return;
+    }
+
+    if (!form.description.trim() || !form.category) {
+      setError("Please fill in all fields.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await updateExpense(user.uid, editingId, form);
+
+      // Update UI after successful database update
+      setExpenses((prev) =>
+        prev.map((expense) =>
+          expense.id === editingId
+            ? {
+                ...expense,
+                amount: Number(form.amount),
+                description: form.description.trim(),
+                category: form.category,
+              }
+            : expense
+        )
+      );
+
+      setEditingId(null);
+      setForm(initialForm);
+
+      setMessage("Expense updated successfully!");
+    } catch (err) {
+      setError(err.message || "Unable to update expense.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setForm(initialForm);
+    setError("");
+    setMessage("");
+  };
+
   const totalExpenses = expenses.reduce(
-    (total, expense) => total + Number(expense.amount || 0),
+    (total, expense) => total + Number(expense.amount),
     0
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 px-4 py-10">
 
-      {/* HEADER */}
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between">
+      <div className="max-w-3xl mx-auto">
 
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">
-              Daily Expenses
-            </h1>
+        <Link
+          to="/welcome"
+          className="text-blue-600 hover:text-blue-700 font-medium"
+        >
+          ← Back to Dashboard
+        </Link>
 
-            <p className="text-sm text-slate-500 mt-1">
-              Track and manage your daily spending.
-            </p>
-          </div>
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mt-5">
 
-          <Link
-            to="/welcome"
-            className="text-sm font-semibold text-blue-600 hover:text-blue-700"
+          <h1 className="text-2xl font-bold text-slate-800">
+            Daily Expenses
+          </h1>
+
+          <p className="text-slate-500 mt-1">
+            Track and manage your daily expenses.
+          </p>
+
+          {/* Expense Form */}
+          <form
+            onSubmit={editingId ? handleUpdate : handleAddExpense}
+            className="mt-6 space-y-4"
           >
-            ← Back to Dashboard
-          </Link>
-
-        </div>
-      </header>
-
-      {/* MAIN CONTENT */}
-      <main className="max-w-5xl mx-auto px-5 sm:px-8 py-10">
-
-        {/* PAGE HEADING */}
-        <div className="mb-8">
-
-          <p className="text-sm font-semibold text-blue-600 uppercase tracking-wider mb-2">
-            Expense Tracker
-          </p>
-
-          <h2 className="text-3xl font-bold text-slate-800">
-            Manage Your Expenses
-          </h2>
-
-          <p className="text-slate-500 mt-2">
-            Add your expenses and keep track of where your money goes.
-          </p>
-
-        </div>
-
-        {/* ADD EXPENSE FORM */}
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
-
-          <h3 className="text-xl font-bold text-slate-800 mb-6">
-            Add New Expense
-          </h3>
-
-          <form onSubmit={handleAddExpense}>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-              {/* AMOUNT */}
-              <div>
-                <label
-                  htmlFor="amount"
-                  className="block text-sm font-semibold text-slate-700 mb-2"
-                >
-                  Amount Spent (₹)
-                </label>
-
-                <input
-                  id="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  placeholder="Enter amount"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  disabled={saving}
-                  required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-                />
-              </div>
-
-              {/* DESCRIPTION */}
-              <div>
-                <label
-                  htmlFor="description"
-                  className="block text-sm font-semibold text-slate-700 mb-2"
-                >
-                  Description
-                </label>
-
-                <input
-                  id="description"
-                  type="text"
-                  placeholder="What did you spend on?"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={saving}
-                  required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-                />
-              </div>
-
-              {/* CATEGORY */}
-              <div>
-                <label
-                  htmlFor="category"
-                  className="block text-sm font-semibold text-slate-700 mb-2"
-                >
-                  Category
-                </label>
-
-                <select
-                  id="category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  disabled={saving}
-                  required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg bg-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-                >
-                  <option value="">Select Category</option>
-
-                  {categories.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-            </div>
-
-            {/* ERROR */}
-            {error && (
-              <div className="mt-5 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
-                {error}
-              </div>
-            )}
-
-            {/* SUCCESS */}
-            {success && (
-              <div className="mt-5 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
-                {success}
-              </div>
-            )}
-
-            {/* SUBMIT BUTTON */}
-            <button
-              type="submit"
-              disabled={saving}
-              className="mt-6 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition shadow-sm shadow-blue-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
-            >
-              {saving ? (
-                <>
-                  <span className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
-                  Saving...
-                </>
-              ) : (
-                "+ Add Expense"
-              )}
-            </button>
-
-          </form>
-        </div>
-
-        {/* EXPENSE LIST */}
-        <div className="mt-10">
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
 
             <div>
-              <h3 className="text-xl font-bold text-slate-800">
-                Your Expenses
-              </h3>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Amount Spent (₹)
+              </label>
 
-              <p className="text-sm text-slate-500 mt-1">
-                {expenses.length} expense(s) added
-              </p>
+              <input
+                type="number"
+                name="amount"
+                value={form.amount}
+                onChange={handleChange}
+                min="0.01"
+                step="0.01"
+                placeholder="Enter amount"
+                className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+              />
             </div>
 
-            {/* TOTAL */}
-            <div className="bg-blue-50 border border-blue-100 rounded-xl px-5 py-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Description
+              </label>
 
-              <p className="text-xs font-semibold text-slate-500 uppercase">
-                Total Expenses
-              </p>
+              <input
+                type="text"
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                placeholder="Enter expense description"
+                className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
 
-              <p className="text-2xl font-bold text-blue-700 mt-1">
-                ₹{totalExpenses.toFixed(2)}
-              </p>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Category
+              </label>
+
+              <select
+                name="category"
+                value={form.category}
+                onChange={handleChange}
+                className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Select category</option>
+
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex gap-3">
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold disabled:opacity-50"
+              >
+                {saving
+                  ? "Please wait..."
+                  : editingId
+                    ? "Submit Update"
+                    : "Add Expense"}
+              </button>
+
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-3 rounded-lg font-semibold"
+                >
+                  Cancel
+                </button>
+              )}
 
             </div>
+
+          </form>
+
+          {/* Messages */}
+          {message && (
+            <p className="mt-4 text-green-600 font-medium">
+              {message}
+            </p>
+          )}
+
+          {error && (
+            <p className="mt-4 text-red-600 font-medium">
+              {error}
+            </p>
+          )}
+
+        </div>
+
+        {/* Expense List */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mt-6">
+
+          <div className="flex justify-between items-center flex-wrap gap-3">
+
+            <h2 className="text-xl font-bold text-slate-800">
+              Your Expenses
+            </h2>
+
+            <p className="font-bold text-blue-600">
+              Total: ₹{totalExpenses.toFixed(2)}
+            </p>
 
           </div>
 
-          {/* LOADING */}
           {loading ? (
-
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-
-              <div className="w-9 h-9 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-
-              <p className="text-slate-500 font-medium">
-                Loading your expenses...
-              </p>
-
-            </div>
-
+            <p className="text-slate-500 mt-6">
+              Loading expenses...
+            </p>
           ) : expenses.length === 0 ? (
-
-            /* EMPTY STATE */
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-
-              <div className="text-4xl mb-3 text-blue-600">
-                ₹
-              </div>
-
-              <h4 className="font-semibold text-slate-700">
-                No expenses added yet
-              </h4>
-
-              <p className="text-sm text-slate-500 mt-2">
-                Add your first expense using the form above.
-              </p>
-
-            </div>
-
+            <p className="text-slate-500 mt-6">
+              No expenses added yet.
+            </p>
           ) : (
 
-            /* EXPENSE CARDS */
-            <div className="space-y-4">
+            <div className="mt-5 space-y-4">
 
               {expenses.map((expense) => (
 
                 <div
                   key={expense.id}
-                  className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="border border-slate-200 rounded-xl p-4"
                 >
 
-                  <div className="flex items-center gap-4">
-
-                    <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl font-bold">
-                      ₹
-                    </div>
+                  <div className="flex justify-between items-start gap-4 flex-wrap">
 
                     <div>
-                      <h4 className="font-semibold text-slate-800">
+                      <p className="font-bold text-slate-800">
+                        ₹{Number(expense.amount).toFixed(2)}
+                      </p>
+
+                      <p className="text-slate-600 mt-1">
                         {expense.description}
-                      </h4>
+                      </p>
 
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                      <span className="inline-block mt-2 text-sm bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
+                        {expense.category}
+                      </span>
 
-                        <span className="text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full font-medium">
-                          {expense.category}
-                        </span>
+                      <p className="text-xs text-slate-400 mt-2">
+                        {expense.createdAt?.toDate
+                          ? expense.createdAt.toDate().toLocaleDateString()
+                          : "Recently added"}
+                      </p>
+                    </div>
 
-                        <span className="text-xs text-slate-400">
-                          {expense.createdAt?.toDate
-                            ? expense.createdAt.toDate().toLocaleDateString()
-                            : "Recently added"}
-                        </span>
+                    <div className="flex gap-2">
 
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(expense)}
+                        disabled={saving}
+                        className="bg-blue-50 hover:bg-blue-100 text-blue-700 px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(expense.id)}
+                        disabled={saving}
+                        className="bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+
                     </div>
 
                   </div>
-
-                  <p className="text-lg font-bold text-slate-800">
-                    ₹{Number(expense.amount).toFixed(2)}
-                  </p>
 
                 </div>
 
@@ -420,12 +423,7 @@ function DailyExpenses() {
 
         </div>
 
-      </main>
-
-      {/* FOOTER */}
-      <footer className="text-center text-sm text-slate-400 py-6 border-t border-slate-200 bg-white">
-        © 2026 MyWebLink. All rights reserved.
-      </footer>
+      </div>
 
     </div>
   );

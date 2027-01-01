@@ -1,24 +1,23 @@
+
 import { db } from "../firebase";
 
 import {
   collection,
   addDoc,
   getDocs,
+  doc,
+  deleteDoc,
+  updateDoc,
   serverTimestamp,
 } from "firebase/firestore";
 
-// Add a new expense to Firestore
+// Add expense
 export const addExpense = async (uid, expenseData) => {
   if (!uid) {
     throw new Error("User is not authenticated.");
   }
 
-  const expensesRef = collection(
-    db,
-    "users",
-    uid,
-    "expenses"
-  );
+  const expensesRef = collection(db, "users", uid, "expenses");
 
   const docRef = await addDoc(expensesRef, {
     amount: Number(expenseData.amount),
@@ -27,7 +26,6 @@ export const addExpense = async (uid, expenseData) => {
     createdAt: serverTimestamp(),
   });
 
-  // Reaching here means Firestore successfully saved the document.
   return {
     id: docRef.id,
     amount: Number(expenseData.amount),
@@ -37,18 +35,13 @@ export const addExpense = async (uid, expenseData) => {
   };
 };
 
-// Get all expenses belonging to the logged-in user
+// Get all expenses
 export const getExpenses = async (uid) => {
   if (!uid) {
     throw new Error("User is not authenticated.");
   }
 
-  const expensesRef = collection(
-    db,
-    "users",
-    uid,
-    "expenses"
-  );
+  const expensesRef = collection(db, "users", uid, "expenses");
 
   const querySnapshot = await getDocs(expensesRef);
 
@@ -57,13 +50,40 @@ export const getExpenses = async (uid) => {
     ...expenseDoc.data(),
   }));
 
-  // Show newest expenses first
   expenses.sort((a, b) => {
     const dateA = a.createdAt?.toMillis?.() || 0;
     const dateB = b.createdAt?.toMillis?.() || 0;
-
     return dateB - dateA;
   });
 
   return expenses;
+};
+
+// Delete expense
+export const deleteExpense = async (uid, expenseId) => {
+  if (!uid || !expenseId) {
+    throw new Error("User or expense ID is missing.");
+  }
+
+  const expenseRef = doc(db, "users", uid, "expenses", expenseId);
+
+  await deleteDoc(expenseRef);
+
+  console.log("Expense successfuly deleted");
+};
+
+// Update expense
+export const updateExpense = async (uid, expenseId, expenseData) => {
+  if (!uid || !expenseId) {
+    throw new Error("User or expense ID is missing.");
+  }
+
+  const expenseRef = doc(db, "users", uid, "expenses", expenseId);
+
+  await updateDoc(expenseRef, {
+    amount: Number(expenseData.amount),
+    description: expenseData.description.trim(),
+    category: expenseData.category,
+    updatedAt: serverTimestamp(),
+  });
 };
