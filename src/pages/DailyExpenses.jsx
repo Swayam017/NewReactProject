@@ -1,94 +1,144 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const categories = [
-  "Food",
-  "Petrol",
-  "Salary",
-  "Shopping",
-  "Travel",
-  "Bills",
-  "Health",
-  "Entertainment",
-  "Education",
-  "Other",
-];
+import { useAuth } from "../context/AuthContext";
+
+import {
+  addExpense,
+  getExpenses,
+} from "../services/expenseService";
 
 function DailyExpenses() {
+  const { user } = useAuth();
+
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
+
   const [expenses, setExpenses] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const handleAddExpense = (e) => {
-    e.preventDefault();
-    setError("");
+  const categories = [
+    "Food",
+    "Petrol",
+    "Salary",
+    "Shopping",
+    "Travel",
+    "Medical",
+    "Education",
+    "Bills",
+    "Entertainment",
+    "Other",
+  ];
 
-    if (!amount || Number(amount) <= 0) {
-      setError("Please enter a valid expense amount.");
-      return;
-    }
+  // Fetch previously saved expenses when page loads
+  useEffect(() => {
+    let isMounted = true;
 
-    if (!description.trim()) {
-      setError("Please enter an expense description.");
-      return;
-    }
+    const fetchExpenses = async () => {
+      if (!user?.uid) {
+        setLoading(false);
+        return;
+      }
 
-    if (!category) {
-      setError("Please select an expense category.");
-      return;
-    }
+      try {
+        setError("");
 
-    const newExpense = {
-      id: crypto.randomUUID(),
-      amount: Number(amount),
-      description: description.trim(),
-      category,
-      date: new Date().toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
+        const savedExpenses = await getExpenses(user.uid);
+
+        if (isMounted) {
+          setExpenses(savedExpenses);
+        }
+      } catch (err) {
+        console.error("Fetch expenses error:", err);
+
+        if (isMounted) {
+          setError("Unable to load expenses. Please refresh and try again.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
     };
 
-    setExpenses((prev) => [newExpense, ...prev]);
+    fetchExpenses();
 
-    // Clear the form after adding
-    setAmount("");
-    setDescription("");
-    setCategory("");
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
+  // Add new expense
+  const handleAddExpense = async (e) => {
+    e.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    if (!amount || !description.trim() || !category) {
+      setError("Please fill in all the fields.");
+      return;
+    }
+
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      setError("Please enter a valid amount greater than zero.");
+      return;
+    }
+
+    if (!user?.uid) {
+      setError("You must be logged in to add an expense.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      const expenseData = {
+        amount: Number(amount),
+        description: description.trim(),
+        category,
+      };
+
+      // Wait for Firebase to successfully save the expense
+      const savedExpense = await addExpense(
+        user.uid,
+        expenseData
+      );
+
+      // Update the screen only after successful database write
+      setExpenses((prevExpenses) => [
+        savedExpense,
+        ...prevExpenses,
+      ]);
+
+      setAmount("");
+      setDescription("");
+      setCategory("");
+
+      setSuccess("Expense added successfully!");
+
+    } catch (err) {
+      console.error("Add expense error:", err);
+
+      setError(
+        "Unable to save your expense. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const totalExpenses = expenses.reduce(
-    (total, expense) => total + expense.amount,
+    (total, expense) => total + Number(expense.amount || 0),
     0
   );
-
-  const formatCurrency = (value) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 2,
-    }).format(value);
-
-  const getCategoryStyle = (selectedCategory) => {
-    const styles = {
-      Food: "bg-orange-50 text-orange-700",
-      Petrol: "bg-purple-50 text-purple-700",
-      Salary: "bg-green-50 text-green-700",
-      Shopping: "bg-pink-50 text-pink-700",
-      Travel: "bg-cyan-50 text-cyan-700",
-      Bills: "bg-yellow-50 text-yellow-700",
-      Health: "bg-red-50 text-red-700",
-      Entertainment: "bg-indigo-50 text-indigo-700",
-      Education: "bg-blue-50 text-blue-700",
-      Other: "bg-slate-100 text-slate-700",
-    };
-
-    return styles[selectedCategory] || styles.Other;
-  };
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -97,19 +147,19 @@ function DailyExpenses() {
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between">
 
-          <Link to="/welcome" className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">
-              M
-            </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">
+              Daily Expenses
+            </h1>
 
-            <span className="text-xl font-bold text-slate-800">
-              MyWebLink
-            </span>
-          </Link>
+            <p className="text-sm text-slate-500 mt-1">
+              Track and manage your daily spending.
+            </p>
+          </div>
 
           <Link
             to="/welcome"
-            className="text-sm font-medium text-blue-600 hover:text-blue-700 transition"
+            className="text-sm font-semibold text-blue-600 hover:text-blue-700"
           >
             ← Back to Dashboard
           </Link>
@@ -117,60 +167,36 @@ function DailyExpenses() {
         </div>
       </header>
 
-      {/* MAIN */}
+      {/* MAIN CONTENT */}
       <main className="max-w-5xl mx-auto px-5 sm:px-8 py-10">
 
-        {/* PAGE TITLE */}
+        {/* PAGE HEADING */}
         <div className="mb-8">
+
           <p className="text-sm font-semibold text-blue-600 uppercase tracking-wider mb-2">
             Expense Tracker
           </p>
 
-          <h1 className="text-3xl font-bold text-slate-800">
-            Daily Expenses
-          </h1>
-
-          <p className="text-slate-500 mt-2">
-            Keep track of where your money goes.
-          </p>
-        </div>
-
-        {/* TOTAL EXPENSE CARD */}
-        <div className="bg-blue-600 rounded-2xl p-6 sm:p-8 text-white mb-8 shadow-lg shadow-blue-200">
-
-          <p className="text-sm text-blue-100 font-medium">
-            Total Expenses Added
-          </p>
-
-          <h2 className="text-3xl sm:text-4xl font-bold mt-2">
-            {formatCurrency(totalExpenses)}
+          <h2 className="text-3xl font-bold text-slate-800">
+            Manage Your Expenses
           </h2>
 
-          <p className="text-sm text-blue-100 mt-3">
-            {expenses.length} {expenses.length === 1 ? "expense" : "expenses"} recorded in this session
+          <p className="text-slate-500 mt-2">
+            Add your expenses and keep track of where your money goes.
           </p>
 
         </div>
 
         {/* ADD EXPENSE FORM */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-8">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
 
-          <div className="px-6 sm:px-8 py-5 border-b border-slate-200">
-            <h2 className="text-lg font-semibold text-slate-800">
-              Add New Expense
-            </h2>
+          <h3 className="text-xl font-bold text-slate-800 mb-6">
+            Add New Expense
+          </h3>
 
-            <p className="text-sm text-slate-500 mt-1">
-              Enter the details of your spending below.
-            </p>
-          </div>
+          <form onSubmit={handleAddExpense}>
 
-          <form
-            onSubmit={handleAddExpense}
-            className="p-6 sm:p-8"
-          >
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
               {/* AMOUNT */}
               <div>
@@ -178,7 +204,7 @@ function DailyExpenses() {
                   htmlFor="amount"
                   className="block text-sm font-semibold text-slate-700 mb-2"
                 >
-                  Amount (₹)
+                  Amount Spent (₹)
                 </label>
 
                 <input
@@ -186,10 +212,33 @@ function DailyExpenses() {
                   type="number"
                   min="0.01"
                   step="0.01"
+                  placeholder="Enter amount"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="Enter amount spent"
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  disabled={saving}
+                  required
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                />
+              </div>
+
+              {/* DESCRIPTION */}
+              <div>
+                <label
+                  htmlFor="description"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Description
+                </label>
+
+                <input
+                  id="description"
+                  type="text"
+                  placeholder="What did you spend on?"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  disabled={saving}
+                  required
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
                 />
               </div>
 
@@ -206,9 +255,11 @@ function DailyExpenses() {
                   id="category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 bg-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  disabled={saving}
+                  required
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg bg-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
                 >
-                  <option value="">Select a category</option>
+                  <option value="">Select Category</option>
 
                   {categories.map((item) => (
                     <option key={item} value={item}>
@@ -218,78 +269,96 @@ function DailyExpenses() {
                 </select>
               </div>
 
-              {/* DESCRIPTION */}
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="description"
-                  className="block text-sm font-semibold text-slate-700 mb-2"
-                >
-                  Expense Description
-                </label>
-
-                <input
-                  id="description"
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Example: Lunch with friends, monthly fuel..."
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
-
             </div>
 
-            {/* ERROR MESSAGE */}
+            {/* ERROR */}
             {error && (
               <div className="mt-5 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
 
-            {/* ADD BUTTON */}
-            <div className="mt-7 flex justify-end">
-              <button
-                type="submit"
-                className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition shadow-sm shadow-blue-200"
-              >
-                + Add Expense
-              </button>
-            </div>
+            {/* SUCCESS */}
+            {success && (
+              <div className="mt-5 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+                {success}
+              </div>
+            )}
+
+            {/* SUBMIT BUTTON */}
+            <button
+              type="submit"
+              disabled={saving}
+              className="mt-6 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition shadow-sm shadow-blue-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              {saving ? (
+                <>
+                  <span className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                  Saving...
+                </>
+              ) : (
+                "+ Add Expense"
+              )}
+            </button>
 
           </form>
         </div>
 
         {/* EXPENSE LIST */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="mt-10">
 
-          <div className="px-6 sm:px-8 py-5 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+
             <div>
-              <h2 className="text-lg font-semibold text-slate-800">
-                Recent Expenses
-              </h2>
+              <h3 className="text-xl font-bold text-slate-800">
+                Your Expenses
+              </h3>
 
               <p className="text-sm text-slate-500 mt-1">
-                Your added expenses appear here.
+                {expenses.length} expense(s) added
               </p>
             </div>
 
-            <span className="text-sm font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full">
-              {expenses.length} entries
-            </span>
+            {/* TOTAL */}
+            <div className="bg-blue-50 border border-blue-100 rounded-xl px-5 py-3">
+
+              <p className="text-xs font-semibold text-slate-500 uppercase">
+                Total Expenses
+              </p>
+
+              <p className="text-2xl font-bold text-blue-700 mt-1">
+                ₹{totalExpenses.toFixed(2)}
+              </p>
+
+            </div>
+
           </div>
 
-          {expenses.length === 0 ? (
+          {/* LOADING */}
+          {loading ? (
+
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
+
+              <div className="w-9 h-9 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+
+              <p className="text-slate-500 font-medium">
+                Loading your expenses...
+              </p>
+
+            </div>
+
+          ) : expenses.length === 0 ? (
 
             /* EMPTY STATE */
-            <div className="px-6 py-14 text-center">
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
 
-              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+              <div className="text-4xl mb-3 text-blue-600">
                 ₹
               </div>
 
-              <h3 className="text-slate-800 font-semibold">
+              <h4 className="font-semibold text-slate-700">
                 No expenses added yet
-              </h3>
+              </h4>
 
               <p className="text-sm text-slate-500 mt-2">
                 Add your first expense using the form above.
@@ -299,46 +368,46 @@ function DailyExpenses() {
 
           ) : (
 
-            <div className="divide-y divide-slate-100">
+            /* EXPENSE CARDS */
+            <div className="space-y-4">
 
               {expenses.map((expense) => (
 
                 <div
                   key={expense.id}
-                  className="px-6 sm:px-8 py-5 flex items-center justify-between gap-4 hover:bg-slate-50 transition"
+                  className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
 
-                  <div className="flex items-start gap-4 min-w-0">
+                  <div className="flex items-center gap-4">
 
-                    <div className="w-11 h-11 shrink-0 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 font-bold">
+                    <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl font-bold">
                       ₹
                     </div>
 
-                    <div className="min-w-0">
-
-                      <h3 className="font-semibold text-slate-800 truncate">
+                    <div>
+                      <h4 className="font-semibold text-slate-800">
                         {expense.description}
-                      </h3>
+                      </h4>
 
                       <div className="flex flex-wrap items-center gap-2 mt-2">
 
-                        <span
-                          className={`text-xs font-medium px-2.5 py-1 rounded-full ${getCategoryStyle(expense.category)}`}
-                        >
+                        <span className="text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full font-medium">
                           {expense.category}
                         </span>
 
                         <span className="text-xs text-slate-400">
-                          {expense.date}
+                          {expense.createdAt?.toDate
+                            ? expense.createdAt.toDate().toLocaleDateString()
+                            : "Recently added"}
                         </span>
 
                       </div>
-
                     </div>
+
                   </div>
 
-                  <p className="font-bold text-slate-800 whitespace-nowrap">
-                    - {formatCurrency(expense.amount)}
+                  <p className="text-lg font-bold text-slate-800">
+                    ₹{Number(expense.amount).toFixed(2)}
                   </p>
 
                 </div>
@@ -354,7 +423,7 @@ function DailyExpenses() {
       </main>
 
       {/* FOOTER */}
-      <footer className="text-center text-xs text-slate-400 py-6">
+      <footer className="text-center text-sm text-slate-400 py-6 border-t border-slate-200 bg-white">
         © 2026 MyWebLink. All rights reserved.
       </footer>
 
