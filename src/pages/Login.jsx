@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../firebase";
@@ -178,6 +177,15 @@ function Login() {
                     className="w-full px-4 py-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </div>
+
+                <div className="flex justify-end mt-2">
+                <Link
+                  to="/forgot-password"
+                  className="text-sm font-medium text-blue-600 hover:text-blue-700 transition"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
 
                 {/* Error */}
                 {error && (

@@ -180,3 +180,45 @@ export const sendEmailVerificationLink = async () => {
 
   return data.email;
 };
+
+
+export const sendPasswordResetEmail = async (email) => {
+  const response = await fetch(
+    `${FIREBASE_AUTH_URL}/accounts:sendOobCode?key=${API_KEY}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        requestType: "PASSWORD_RESET",
+        email: email.trim(),
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    const errorCode = data.error?.message || "";
+
+    switch (errorCode) {
+      case "EMAIL_NOT_FOUND":
+        throw new Error("No account found with this email address.");
+
+      case "INVALID_EMAIL":
+        throw new Error("Please enter a valid email address.");
+
+      case "OPERATION_NOT_ALLOWED":
+        throw new Error("Password reset is not enabled for this Firebase project.");
+
+      case "TOO_MANY_ATTEMPTS_TRY_LATER":
+        throw new Error("Too many attempts. Please try again later.");
+
+      default:
+        throw new Error("Unable to send password reset email. Please try again.");
+    }
+  }
+
+  return data.email;
+};

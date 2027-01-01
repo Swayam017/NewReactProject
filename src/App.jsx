@@ -13,6 +13,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Welcome from "./pages/Welcome";
 import CompleteProfile from "./pages/CompleteProfile";
+import ForgotPassword from "./pages/ForgotPassword";
 
 function App() {
   return (
@@ -34,6 +35,8 @@ function App() {
             path="/login"
             element={<Login />}
           />
+
+          <Route path="/forgot-password" element={<ForgotPassword />} />
 
           <Route
             path="/welcome"

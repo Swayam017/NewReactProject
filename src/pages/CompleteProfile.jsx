@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -36,14 +37,12 @@ function CompleteProfile() {
         setLoading(true);
         setError("");
 
-        // Get data from both Firebase services
         const [authProfile, additionalProfile] =
           await Promise.all([
             getUserProfile(),
             getAdditionalProfile(user.uid),
           ]);
 
-        // Populate the form
         setFormData({
           fullName:
             additionalProfile.fullName ||
@@ -160,10 +159,10 @@ function CompleteProfile() {
   // Loading screen
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8f7f7]">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-500 font-medium">
+          <div className="w-10 h-10 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-slate-500 font-medium">
             Loading your profile...
           </p>
         </div>
@@ -172,44 +171,53 @@ function CompleteProfile() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f7f7]">
+    <div className="min-h-screen bg-slate-50">
 
       {/* HEADER */}
-      <header className="bg-white border-b border-gray-200">
-
+      <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 
-          <h2 className="text-sm sm:text-base italic font-medium text-gray-700">
+          <h2 className="text-sm sm:text-base italic font-medium text-slate-700">
             Winners never quit, Quitters never win.
           </h2>
 
           {/* Profile progress */}
-          <div className="bg-[#f4e8e8] rounded-xl px-4 py-3 w-full sm:w-auto">
+          <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 w-full sm:w-auto">
 
             <div className="flex items-center justify-between gap-5 mb-2">
-              <span className="text-xs font-medium text-gray-700">
+              <span className="text-xs font-medium text-slate-700">
                 Profile Score
               </span>
 
-              <span className={`text-xs font-bold ${progress === 100 ? "text-green-700" : "text-rose-700"}`}>
+              <span
+                className={`text-xs font-bold ${
+                  progress === 100
+                    ? "text-green-700"
+                    : "text-blue-700"
+                }`}
+              >
                 {progress}%
               </span>
             </div>
 
             <div className="w-full sm:w-48 h-1.5 bg-white rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${progress === 100 ? "bg-green-500":"bg-rose-500"}`}
+                className={`h-full rounded-full transition-all duration-500 ${
+                  progress === 100
+                    ? "bg-green-500"
+                    : "bg-blue-600"
+                }`}
                 style={{ width: `${progress}%` }}
               />
             </div>
 
-            <p className="text-xs text-gray-600 mt-2">
-              {progress === 100 ? "Your profile is fully completed!":
-              "A complete profile helps us know you better."}
+            <p className="text-xs text-slate-500 mt-2">
+              {progress === 100
+                ? "Your profile is fully completed!"
+                : "A complete profile helps us know you better."}
             </p>
 
           </div>
-
         </div>
       </header>
 
@@ -220,15 +228,15 @@ function CompleteProfile() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
 
           <div>
-            <p className="text-sm font-semibold text-rose-500 uppercase tracking-wider mb-2">
+            <p className="text-sm font-semibold text-blue-600 uppercase tracking-wider mb-2">
               Account Settings
             </p>
 
-            <h1 className="text-3xl font-bold text-gray-800">
+            <h1 className="text-3xl font-bold text-slate-800">
               Complete Your Profile
             </h1>
 
-            <p className="text-gray-500 mt-2">
+            <p className="text-slate-500 mt-2">
               Keep your personal information up to date.
             </p>
           </div>
@@ -236,7 +244,7 @@ function CompleteProfile() {
           <button
             type="button"
             onClick={() => navigate("/welcome")}
-            className="px-5 py-2 border border-rose-300 text-rose-600 rounded-lg hover:bg-rose-50 transition font-medium text-sm"
+            className="px-5 py-2 border border-blue-200 text-blue-600 rounded-lg hover:bg-blue-50 transition font-medium text-sm"
           >
             Cancel
           </button>
@@ -244,15 +252,15 @@ function CompleteProfile() {
         </div>
 
         {/* FORM CARD */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm shadow-slate-200/50 overflow-hidden">
 
-          <div className="px-6 sm:px-8 py-5 border-b border-gray-200">
+          <div className="px-6 sm:px-8 py-5 border-b border-slate-200">
 
-            <h2 className="text-lg font-semibold text-gray-800">
+            <h2 className="text-lg font-semibold text-slate-800">
               Contact Details
             </h2>
 
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-slate-500 mt-1">
               Enter your details below to complete your profile.
             </p>
 
@@ -267,7 +275,7 @@ function CompleteProfile() {
 
               {/* FULL NAME */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   <span className="mr-2">👤</span>
                   Full Name
                   <span className="text-red-500 ml-1">*</span>
@@ -280,13 +288,13 @@ function CompleteProfile() {
                   onChange={handleChange}
                   placeholder="Enter your full name"
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               {/* PROFILE PHOTO URL */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   <span className="mr-2">🌐</span>
                   Profile Photo URL
                 </label>
@@ -297,13 +305,13 @@ function CompleteProfile() {
                   value={formData.photoUrl}
                   onChange={handleChange}
                   placeholder="Enter your profile photo URL"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               {/* EMAIL */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   <span className="mr-2">✉️</span>
                   Email Address
                 </label>
@@ -313,17 +321,17 @@ function CompleteProfile() {
                   name="email"
                   value={formData.email}
                   readOnly
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                  className="w-full px-4 py-3 border border-slate-200 rounded-lg bg-slate-50 text-slate-500 cursor-not-allowed"
                 />
 
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1">
                   Email is managed by Firebase Authentication.
                 </p>
               </div>
 
               {/* PHONE */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   <span className="mr-2">📞</span>
                   Phone Number
                   <span className="text-red-500 ml-1">*</span>
@@ -336,13 +344,13 @@ function CompleteProfile() {
                   onChange={handleChange}
                   placeholder="Enter your phone number"
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               {/* ADDRESS */}
               <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
                   <span className="mr-2">📍</span>
                   Address
                   <span className="text-red-500 ml-1">*</span>
@@ -355,7 +363,7 @@ function CompleteProfile() {
                   placeholder="Enter your complete address"
                   rows={3}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-gray-700 outline-none transition resize-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg text-slate-700 outline-none transition resize-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
@@ -376,16 +384,16 @@ function CompleteProfile() {
             )}
 
             {/* BUTTONS */}
-            <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <div className="mt-8 pt-6 border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-between gap-3">
 
-              <p className="text-xs text-gray-400 self-center">
+              <p className="text-xs text-slate-400 self-center">
                 * Required fields
               </p>
 
               <button
                 type="submit"
                 disabled={updating}
-                className="bg-[#b87979] hover:bg-[#a76565] text-white font-semibold px-8 py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-blue-200"
               >
                 {updating ? "Updating..." : "Update Profile"}
               </button>
@@ -397,7 +405,8 @@ function CompleteProfile() {
 
       </main>
 
-      <footer className="text-center text-xs text-gray-400 py-6">
+      {/* FOOTER */}
+      <footer className="text-center text-xs text-slate-400 py-6">
         © 2026 MyWebLink. All rights reserved.
       </footer>
 
