@@ -14,6 +14,7 @@ import Signup from "./pages/Signup";
 import Welcome from "./pages/Welcome";
 import CompleteProfile from "./pages/CompleteProfile";
 import ForgotPassword from "./pages/ForgotPassword";
+import DailyExpenses from "./pages/DailyExpenses";
 
 function App() {
   return (
@@ -52,6 +53,15 @@ function App() {
             element={
               <ProtectedRoute>
                 <CompleteProfile />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/daily-expenses"
+            element={
+              <ProtectedRoute>
+                <DailyExpenses />
               </ProtectedRoute>
             }
           />

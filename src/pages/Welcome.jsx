@@ -1,9 +1,8 @@
-
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { auth, db } from "../firebase";
 import { sendEmailVerificationLink } from "../services/profileService";
@@ -425,8 +424,15 @@ function Welcome() {
 
               </div>
             )}
-
           </div>
+                 <Link
+                to="/daily-expenses"
+                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-lg transition shadow-sm shadow-blue-200"
+              >
+                <span>₹</span>
+                Manage Daily Expenses
+              </Link>
+
         </div>
       </main>
 
