@@ -177,6 +177,7 @@ useEffect(() => {
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      localStorage.removeItem("idToken");
       navigate("/login");
     } catch (err) {
       console.error("Logout error:", err);
@@ -199,34 +200,48 @@ useEffect(() => {
     <div className="min-h-screen bg-[#f8f7f7]">
 
       {/* HEADER */}
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-4">
+      
+{/* HEADER */}
+<header className="bg-white border-b border-gray-200">
+  <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-4">
 
-          <h1 className="text-lg font-semibold text-gray-700">
-            Welcome to Expense Tracker!!!
-          </h1>
+    <h1 className="text-lg font-semibold text-gray-700">
+      Welcome to Expense Tracker!!!
+    </h1>
 
-          {/* Profile status */}
-          <div className="bg-[#f4e8e8] rounded-lg px-4 py-2 text-sm">
-            {profileComplete ? (
-              <span className="text-green-700 font-medium">
-                ✓ Your profile is complete.
-              </span>
-            ) : (
-              <span className="text-gray-700">
-                Your profile is incomplete.{" "}
-                <button
-                  onClick={() => navigate("/complete-profile")}
-                  className="text-rose-700 font-semibold underline underline-offset-2 hover:text-rose-900"
-                >
-                  Complete now
-                </button>
-              </span>
-            )}
-          </div>
+    <div className="flex flex-col sm:flex-row items-center gap-4">
 
-        </div>
-      </header>
+      {/* Profile status */}
+      <div className="bg-[#f4e8e8] rounded-lg px-4 py-2 text-sm">
+        {profileComplete ? (
+          <span className="text-green-700 font-medium">
+            ✓ Your profile is complete.
+          </span>
+        ) : (
+          <span className="text-gray-700">
+            Your profile is incomplete.{" "}
+            <button
+              onClick={() => navigate("/complete-profile")}
+              className="text-rose-700 font-semibold underline underline-offset-2 hover:text-rose-900"
+            >
+              Complete now
+            </button>
+          </span>
+        )}
+      </div>
+
+      {/* Logout button */}
+      <button
+        onClick={handleLogout}
+        className="bg-blue-600 hover:bg-[#a76565] text-white px-6 py-2 rounded-lg font-semibold transition"
+      >
+        Logout
+      </button>
+
+    </div>
+  </div>
+</header>
+
 
       {/* MAIN CONTENT */}
       <main className="max-w-7xl mx-auto px-5 sm:px-8 py-12">
@@ -386,14 +401,6 @@ useEffect(() => {
 
               </div>
             )}
-
-            {/* LOGOUT */}
-            <button
-              onClick={handleLogout}
-              className="mt-8 border border-gray-300 text-gray-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-50 transition"
-            >
-              Logout
-            </button>
 
           </div>
         </div>
