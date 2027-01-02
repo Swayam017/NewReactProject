@@ -31,6 +31,20 @@ function DailyExpenses() {
 
   const totalExpenses = useSelector(selectTotalExpenses);
 
+  // Read theme state from Redux
+  const isDark = useSelector(
+    (state) => state.theme.isDark
+  );
+
+  // Apply dark class to HTML document
+  useEffect(() => {
+    document.documentElement.classList.toggle(
+      "dark",
+      isDark
+    );
+  }, [isDark]);
+
+  // Fetch expenses
   useEffect(() => {
     if (userId) {
       dispatch(fetchExpenses(userId));
@@ -47,13 +61,13 @@ function DailyExpenses() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300">
 
-      {/* SINGLE HEADER */}
-      <header className="bg-white border-b border-slate-200 shadow-sm">
+      {/* HEADER */}
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex justify-between items-center">
 
-          <h1 className="text-xl font-bold text-slate-800">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-white">
             Daily Expense Tracker
           </h1>
 
@@ -72,21 +86,20 @@ function DailyExpenses() {
 
         <div className="max-w-5xl mx-auto">
 
-          {/* ADD EXPENSE */}
           <ExpenseForm />
 
           {/* TOTAL EXPENSES */}
-          <div className="max-w-2xl mx-auto mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div className="max-w-2xl mx-auto mt-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
 
-            <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider">
+            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Total Expenses
             </p>
 
-            <h2 className="text-3xl font-bold text-slate-800 mt-3">
+            <h2 className="text-3xl font-bold text-slate-800 dark:text-white mt-3">
               ₹{totalExpenses.toFixed(2)}
             </h2>
 
-            <p className="text-sm text-slate-500 mt-2">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
               Total amount recorded in your expense tracker.
             </p>
 
@@ -104,7 +117,7 @@ function DailyExpenses() {
 
           {/* ERROR */}
           {error && (
-            <div className="max-w-2xl mx-auto mt-6 bg-red-50 border border-red-200 text-red-700 rounded-lg p-4">
+            <div className="max-w-2xl mx-auto mt-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg p-4">
               {error}
             </div>
           )}
@@ -116,7 +129,7 @@ function DailyExpenses() {
       </main>
 
       {/* FOOTER */}
-      <footer className="text-center text-sm text-slate-400 py-6 border-t border-slate-200 bg-white mt-10">
+      <footer className="text-center text-sm text-slate-400 py-6 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 mt-10">
         © 2027 Daily Expense Tracker. All rights reserved.
       </footer>
 
