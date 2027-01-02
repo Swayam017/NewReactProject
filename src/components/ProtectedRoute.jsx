@@ -2,22 +2,18 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+function ProtectedRoute({ children }) {
+  const { user, authLoading } = useAuth();
 
-  if (loading) {
+  if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p>Checking authentication...</p>
+        Checking authentication...
       </div>
     );
   }
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return children;
-};
+  return user ? children : <Navigate to="/login" replace />;
+}
 
 export default ProtectedRoute;
